@@ -30,7 +30,10 @@ h1{font-family:var(--serif);font-weight:700;font-size:clamp(1.7rem,6vw,2.4rem);l
 form,.done{background:var(--white);border:1px solid var(--line);border-radius:6px;padding:32px 28px}
 label{display:block;font-weight:500;margin:0 0 6px}
 input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px 14px;margin:0 0 22px}
-input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.birth{display:flex;gap:8px;margin:0 0 22px}
+select{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px 10px}
+::placeholder{color:var(--sub);opacity:.7}
 button{width:100%;font:inherit;font-weight:500;font-size:1.05rem;color:var(--white);background:var(--accent);border:0;border-radius:4px;padding:14px;cursor:pointer}
 button:disabled{opacity:.6;cursor:default}
 .msg{color:#B3261E;margin:14px 0 0;min-height:1.5em;font-size:.95rem}
@@ -144,6 +147,16 @@ button:disabled{opacity:.6;cursor:default}
     <label for="name">お名前</label>
     <input id="name" name="name" type="text" autocomplete="name" required>
 
+    <label for="roman">ローマ字（旧姓）</label>
+    <input id="roman" name="roman" type="text" autocomplete="off" autocapitalize="characters" placeholder="例）SUZUKI MISA" required>
+
+    <label for="by">生年月日</label>
+    <div class="birth">
+      <select id="by" name="by" aria-label="年" required><option value="">年</option></select>
+      <select id="bm" name="bm" aria-label="月" required><option value="">月</option></select>
+      <select id="bd" name="bd" aria-label="日" required><option value="">日</option></select>
+    </div>
+
     <label for="email">メールアドレス</label>
     <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required>
 
@@ -161,24 +174,36 @@ button:disabled{opacity:.6;cursor:default}
 <script>
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbyedDCJFpiCbj_5XEDKITP6weDVebUZGm-_0XrUXOTXO3y-OZ1IIkphLVE_6-dqyX6eOQ/exec';
 
-const form = document.getElementById('form');
-const btn = document.getElementById('btn');
-const msg = document.getElementById('msg');
-const done = document.getElementById('done');
+const $ = (id) => document.getElementById(id);
+const form = $('form'), btn = $('btn'), msg = $('msg'), done = $('done');
+const by = $('by'), bm = $('bm'), bd = $('bd');
+
+// 生年月日の選択肢
+const thisYear = new Date().getFullYear();
+for (let y = thisYear; y >= 1920; y--) by.add(new Option(y + '年', y));
+for (let m = 1; m <= 12; m++) bm.add(new Option(m + '月', m));
+for (let d = 1; d <= 31; d++) bd.add(new Option(d + '日', d));
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   msg.textContent = '';
-  const name = form.name.value.trim();
-  const email = form.email.value.trim();
+  const name = $('name').value.trim();
+  const roman = $('roman').value.trim();
+  const email = $('email').value.trim();
+  const y = +by.value, m = +bm.value, d = +bd.value;
 
-  if (!name) { msg.textContent = 'お名前を入力してください。'; form.name.focus(); return; }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'メールアドレスを正しく入力してください。'; form.email.focus(); return; }
+  if (!name) { msg.textContent = 'お名前を入力してください。'; $('name').focus(); return; }
+  if (!roman) { msg.textContent = 'ローマ字（旧姓）を入力してください。'; $('roman').focus(); return; }
+  const dt = new Date(y, m - 1, d);
+  if (!y || !m || !d || dt.getMonth() !== m - 1 || dt.getDate() !== d) { msg.textContent = '生年月日を正しく選んでください。'; by.focus(); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'メールアドレスを正しく入力してください。'; $('email').focus(); return; }
+
+  const birth = y + '/' + String(m).padStart(2, '0') + '/' + String(d).padStart(2, '0');
 
   btn.disabled = true;
   btn.textContent = '送信中…';
   try {
-    await fetch(ENDPOINT, { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ name, email }) });
+    await fetch(ENDPOINT, { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ name, roman, birth, email }) });
     form.hidden = true;
     done.hidden = false;
     done.scrollIntoView({ block: 'start' });
